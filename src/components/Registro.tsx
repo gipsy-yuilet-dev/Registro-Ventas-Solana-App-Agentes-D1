@@ -7,6 +7,8 @@ import { leerRegistro, type RegistroUI } from '../solana/lecturas';
 import { negocioValido } from '../solana/validaciones';
 import { ErrorTransaccion, ErrorConfirmacionPendiente, enlaceTransaccion, traducir, type OpcionesEnvio } from '../solana/tx';
 import { crearRegistro, crearCliente, registrarVenta, cambiarMonto, hacerDevolucion } from '../solana/acciones';
+import { leerConfig, registrarVentaConReconocimiento } from '../solana/reconocimientos';
+import { nombreCertificado } from '../solana/certificados';
 
 type Operacion = 'registro' | 'cliente' | 'venta' | 'monto' | 'devolucion';
 const operaciones: { id: Operacion; texto: string }[] = [
@@ -31,6 +33,8 @@ export function Registro({ onCambio, onOcupado }: { onCambio: () => void; onOcup
   const [sku, setSku] = useState('CAF01');
   const [descripcion, setDescripcion] = useState('Cafe americano');
   const [monto, setMonto] = useState('50');
+  const [walletReconocimiento, setWalletReconocimiento] = useState('');
+  const [mensajeReconocimiento, setMensajeReconocimiento] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [fase, setFase] = useState('');
   const [firma, setFirma] = useState('');
@@ -44,7 +48,7 @@ export function Registro({ onCambio, onOcupado }: { onCambio: () => void; onOcup
   useEffect(() => { setAutoridad(walletDireccion); }, [walletDireccion]);
   useEffect(() => {
     secuencia.current += 1; setRegistro(null); setConsultado(false); setErrorLectura('');
-    setLeyendo(false); setFirma(''); setFirmaFallida(''); setErrorOperacion(''); setAviso('');
+    setLeyendo(false); setFirma(''); setFirmaFallida(''); setErrorOperacion(''); setAviso(''); setMensajeReconocimiento('');
   }, [negocio, autoridad]);
   useEffect(() => { onOcupado(ocupado); return () => onOcupado(false); }, [ocupado, onOcupado]);
 
@@ -63,7 +67,7 @@ export function Registro({ onCambio, onOcupado }: { onCambio: () => void; onOcup
 
   async function ejecutar(evento: React.FormEvent) {
     evento.preventDefault();
-    setOcupado(true); setFase('Preparando operación…'); setFirma(''); setFirmaFallida(''); setErrorOperacion(''); setAviso('');
+    setOcupado(true); setFase('Preparando operación…'); setFirma(''); setFirmaFallida(''); setErrorOperacion(''); setAviso(''); setMensajeReconocimiento('');
     const nombreNegocio = negocio.trim();
     const direccionWallet = walletDireccion;
     const opciones: OpcionesEnvio = { onEstado: (estado) => setFase(estado === 'firma' ? 'Revisa la solicitud en tu wallet…' : 'Esperando confirmación de la red…') };
@@ -73,7 +77,17 @@ export function Registro({ onCambio, onOcupado }: { onCambio: () => void; onOcup
       switch (op) {
         case 'registro': resultado = await crearRegistro(wallet, connection, nombreNegocio, opciones); break;
         case 'cliente': resultado = await crearCliente(wallet, connection, nombreNegocio, nombre, opciones); break;
-        case 'venta': resultado = await registrarVenta(wallet, connection, nombreNegocio, id, sku, descripcion, importe, opciones); break;
+        case 'venta':
+          if (walletReconocimiento.trim()) {
+            const config = leerConfig(direccionWallet);
+            if (!config) throw new Error('Crea primero la colección en la sección Reconocimientos.');
+            const r = await registrarVentaConReconocimiento(wallet, connection, config, nombreNegocio, id, sku, descripcion, importe, walletReconocimiento, opciones);
+            resultado = r.firma;
+            setMensajeReconocimiento(r.certificado ? nombreCertificado(r.certificado.hito) + ' emitido en la misma transacción.' : r.proximo ? `Próximo reconocimiento a las ${r.proximo} compras.` : '');
+          } else {
+            resultado = await registrarVenta(wallet, connection, nombreNegocio, id, sku, descripcion, importe, opciones);
+          }
+          break;
         case 'monto': resultado = await cambiarMonto(wallet, connection, nombreNegocio, id, sku, importe, opciones); break;
         case 'devolucion': resultado = await hacerDevolucion(wallet, connection, nombreNegocio, id, sku, opciones); break;
       }
@@ -111,7 +125,7 @@ export function Registro({ onCambio, onOcupado }: { onCambio: () => void; onOcup
         </>}
       </section>
       <section className="panel operations-panel"><div className="panel-heading"><h3>Operaciones</h3><span className="small-note">Con firma</span></div>
-        <div className="operation-tabs">{operaciones.map((item) => <button key={item.id} className={op === item.id ? 'active' : ''} disabled={ocupado} onClick={() => { setOp(item.id); setFirma(''); setErrorOperacion(''); setFirmaFallida(''); setFase(''); }}>{item.texto}</button>)}</div>
+        <div className="operation-tabs">{operaciones.map((item) => <button key={item.id} className={op === item.id ? 'active' : ''} disabled={ocupado} onClick={() => { setOp(item.id); setFirma(''); setErrorOperacion(''); setFirmaFallida(''); setFase(''); setMensajeReconocimiento(''); }}>{item.texto}</button>)}</div>
         <form onSubmit={ejecutar}>
           <fieldset disabled={ocupado || !permiteEscribir}>
             {op === 'registro' && <p className="help">Crearás un registro para <strong>{negocio || 'tu negocio'}</strong> con la wallet conectada como autoridad.</p>}
@@ -119,6 +133,7 @@ export function Registro({ onCambio, onOcupado }: { onCambio: () => void; onOcup
             {(op === 'venta' || op === 'monto' || op === 'devolucion') && <div className="two-fields"><label>ID del cliente<input type="number" min="1" max="65535" step="1" value={idCliente} onChange={(e) => setIdCliente(e.target.value)} required /></label><label>SKU<input value={sku} onChange={(e) => setSku(e.target.value)} required /></label></div>}
             {op === 'venta' && <label>Descripción<input value={descripcion} onChange={(e) => setDescripcion(e.target.value)} required /></label>}
             {(op === 'venta' || op === 'monto') && <label>{op === 'monto' ? 'Nuevo importe' : 'Importe'}<input type="number" min="1" max="4294967295" step="1" value={monto} onChange={(e) => setMonto(e.target.value)} required /><span className="help">Unidades enteras del ejercicio. No representa una transferencia de SOL.</span></label>}
+            {op === 'venta' && <label>¿Dónde quieres recibir tu reconocimiento? <small>(opcional)</small><input value={walletReconocimiento} onChange={(e) => setWalletReconocimiento(e.target.value)} placeholder="Wallet del cliente" spellCheck={false} autoComplete="off" /><span className="help">Si con esta venta el cliente alcanza un hito pendiente, se emite su reconocimiento. Usa una wallet de prueba.</span></label>}
             {op === 'devolucion' && <p className="notice subtle">Esta operación quita la venta del historial y cierra su cuenta. No realiza un reembolso comercial.</p>}
             <button className="button primary" type="submit" disabled={!negocio.trim()}>{ocupado ? 'Operación en curso…' : operaciones.find((item) => item.id === op)!.texto}</button>
           </fieldset>
@@ -126,7 +141,7 @@ export function Registro({ onCambio, onOcupado }: { onCambio: () => void; onOcup
         {!wallet.publicKey && <p className="help">Conecta tu wallet de práctica para realizar operaciones.</p>}
         {esOtraAutoridad && wallet.publicKey && <p className="notice subtle">Estás consultando otra autoridad. Para escribir, utiliza el registro de la wallet conectada.</p>}
         {ocupado && <p className="notice information" role="status">{fase}</p>}
-        {firma && <p className="notice success" role="status"><strong>Operación confirmada.</strong><br/><a href={enlaceTransaccion(firma)} target="_blank" rel="noreferrer">Ver transacción en Explorer</a></p>}
+        {firma && <p className="notice success" role="status"><strong>Operación confirmada.</strong>{mensajeReconocimiento && <> {mensajeReconocimiento}</>}<br/><a href={enlaceTransaccion(firma)} target="_blank" rel="noreferrer">Ver transacción en Explorer</a></p>}
         {errorOperacion && <p className="notice error" role="alert">{errorOperacion}{firmaFallida && <><br/><a href={enlaceTransaccion(firmaFallida)} target="_blank" rel="noreferrer">Revisar transacción en Explorer</a></>}</p>}
         {aviso && <p className="notice subtle">{aviso}</p>}
       </section>
