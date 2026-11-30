@@ -17,7 +17,9 @@
     "verificar": "npm run typecheck && npm test && npm run build",
     "comprobar:idl": "node scripts/verificar-contrato.mjs",
     "prebuild": "npm run comprobar:idl",
-    "predev": "npm run comprobar:idl"
+    "predev": "npm run comprobar:idl",
+    "blink:api": "node --env-file=.env.blink.local --import tsx taller-blinks/servidor.ts",
+    "blink:verificar": "tsc -p taller-blinks/tsconfig.json && npm run verificar"
   },
   "dependencies": {
     "@solana/kit": "^8.6.0",
