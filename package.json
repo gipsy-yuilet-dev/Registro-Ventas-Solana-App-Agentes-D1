@@ -20,6 +20,12 @@
     "predev": "npm run comprobar:idl"
   },
   "dependencies": {
+    "@metaplex-foundation/digital-asset-standard-api": "^2.1.1",
+    "@metaplex-foundation/mpl-bubblegum": "^5.1.0",
+    "@metaplex-foundation/mpl-core": "^1.10.0",
+    "@metaplex-foundation/umi": "^1.6.0",
+    "@metaplex-foundation/umi-bundle-defaults": "^1.6.0",
+    "@metaplex-foundation/umi-web3js-adapters": "^1.6.0",
     "@solana/kit": "^8.6.0",
     "@solana/program-client-core": "8.6.0",
     "@solana/wallet-adapter-base": "^0.9.28",
