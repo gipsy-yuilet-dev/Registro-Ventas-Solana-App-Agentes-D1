@@ -1,0 +1,10 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+require("dotenv/config");
+const web3_js_1 = require("@solana/web3.js");
+const solana_agent_kit_1 = require("solana-agent-kit");
+const resumenNegocio_1 = require("./plugins/registro-ventas/tools/resumenNegocio");
+const wallet = new solana_agent_kit_1.KeypairWallet(web3_js_1.Keypair.generate(), process.env.RPC_URL);
+const agente = new solana_agent_kit_1.SolanaAgentKit(wallet, process.env.RPC_URL, {});
+console.log(JSON.stringify(await (0, resumenNegocio_1.resumenNegocio)(agente), null, 2));
+cd;

@@ -69,7 +69,7 @@ import {
 } from "../instructions";
 
 export const REGISTRO_PROGRAM_ADDRESS =
-  "38oTMyvUTmqkBQeMiuok5F2mPjp9dVadWdBeQTDNmTUY" as Address<"38oTMyvUTmqkBQeMiuok5F2mPjp9dVadWdBeQTDNmTUY">;
+  "8CrtF5UGZr8a8bxqWn5UrNHaQkTTukRNYhSr4G5tQNHR" as Address<"8CrtF5UGZr8a8bxqWn5UrNHaQkTTukRNYhSr4G5tQNHR">;
 
 export enum RegistroAccount {
   Registro,
@@ -194,7 +194,7 @@ export function identifyRegistroInstruction(
 }
 
 export type ParsedRegistroInstruction<
-  TProgram extends string = "38oTMyvUTmqkBQeMiuok5F2mPjp9dVadWdBeQTDNmTUY",
+  TProgram extends string = "8CrtF5UGZr8a8bxqWn5UrNHaQkTTukRNYhSr4G5tQNHR",
 > =
   | ({
       instructionType: RegistroInstruction.CrearRegistro;
